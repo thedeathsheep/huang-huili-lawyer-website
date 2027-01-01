@@ -3,3 +3,9 @@ __pycache__/
 .edgeone/
 deploy-src/
 
+
+# Tencent Cloud EdgeOne
+.env
+.edgeone/*
+.tef_dist/*
+  
