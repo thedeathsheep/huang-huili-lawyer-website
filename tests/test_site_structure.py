@@ -1,91 +1,88 @@
+import re
+import struct
 import unittest
 from html.parser import HTMLParser
-from urllib.request import urlopen
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 class SiteParser(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.section_ids = []
-        self.classes = set()
-        self.service_group_count = 0
-        self.case_card_count = 0
-        self.faq_item_count = 0
+        self.tags = []
 
     def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
-        if tag == "section" and attributes.get("id"):
-            self.section_ids.append(attributes["id"])
-        classes = attributes.get("class", "").split()
-        self.classes.update(classes)
-        if tag == "article" and "service-group" in classes:
-            self.service_group_count += 1
-        if tag == "article" and "case-card" in classes:
-            self.case_card_count += 1
-        if tag == "details" and "faq-item" in classes:
-            self.faq_item_count += 1
+        self.tags.append((tag, dict(attrs)))
+
+    def having_class(self, name):
+        return [(t, a) for t, a in self.tags if name in (a.get("class") or "").split()]
 
 
 class SiteStructureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with urlopen("http://localhost:8081/", timeout=3) as response:
-            cls.status = response.status
-            html = response.read().decode("utf-8")
-        cls.html = html
+        cls.html = (ROOT / "index.html").read_text(encoding="utf-8")
+        cls.css = (ROOT / "styles.css").read_text(encoding="utf-8")
         cls.parser = SiteParser()
-        cls.parser.feed(html)
+        cls.parser.feed(cls.html)
+        cls.ids = [a["id"] for _, a in cls.parser.tags if "id" in a]
 
-    def test_homepage_returns_full_original_layout(self):
-        self.assertEqual(self.status, 200)
+    def test_sections_are_in_reading_order(self):
+        sections = [a["id"] for t, a in self.parser.tags if t == "section"]
         self.assertEqual(
-            self.parser.section_ids,
-            ["home", "services", "philosophy", "cases", "about", "insights", "faq", "contact"],
+            sections,
+            ["home", "cases", "services", "about", "insights", "faq", "contact"],
         )
 
-    def test_page_includes_original_content_regions(self):
-        required = {
-            "trust-strip",
-            "service-map",
-            "service-group",
-            "method-chain",
-            "case-list",
-            "case-card",
-            "insight-note",
-            "faq-item",
-            "footer-disclaimer",
-        }
-        self.assertTrue(required.issubset(self.parser.classes))
+    def test_ids_are_unique_and_anchors_resolve(self):
+        self.assertEqual(len(self.ids), len(set(self.ids)))
+        for _, attrs in self.parser.tags:
+            href = attrs.get("href") or ""
+            if href.startswith("#"):
+                self.assertIn(href[1:], self.ids)
 
-    def test_page_presents_three_service_groups_five_cases_and_three_faqs(self):
-        self.assertEqual(self.parser.service_group_count, 3)
-        self.assertEqual(self.parser.case_card_count, 5)
-        self.assertEqual(self.parser.faq_item_count, 3)
+    def test_content_counts(self):
+        self.assertEqual(len(self.parser.having_class("evidence")), 1)
+        self.assertEqual(len(self.parser.having_class("case")), 4)
+        self.assertEqual(len(self.parser.having_class("service-group")), 3)
+        self.assertEqual(len(self.parser.having_class("faq-item")), 3)
+
+    def test_every_fact_has_supporting_material(self):
+        facts = {a["data-fact"] for _, a in self.parser.tags if "data-fact" in a}
+        proven = set()
+        for _, attrs in self.parser.tags:
+            proven.update((attrs.get("data-proves") or "").split())
+        self.assertEqual(facts, proven)
+
+    def test_local_files_exist(self):
+        refs = {a.get("src") or a.get("href") for t, a in self.parser.tags if t in ("img", "link", "script")}
+        refs |= set(re.findall(r'url\("([^"]+)"\)', self.css))
+        for ref in filter(None, refs):
+            if not ref.startswith("http"):
+                self.assertTrue((ROOT / ref).is_file(), ref)
+
+    def test_share_cover_matches_declared_size(self):
+        data = (ROOT / "assets/og-cover.png").read_bytes()
+        self.assertEqual(struct.unpack(">II", data[16:24]), (1200, 630))
 
     def test_license_number_is_not_published(self):
         self.assertNotIn("15101202611271621", self.html)
         self.assertNotIn("执业证号", self.html)
 
-    def test_brand_uses_lawyer_label_without_standalone_mark(self):
-        self.assertIn("LAWYER", self.html)
-        self.assertNotIn("ATTORNEY", self.html)
-        self.assertNotIn('class="brand-mark"', self.html)
+    def test_phone_numbers_are_consistent(self):
+        tels = {a["href"] for _, a in self.parser.tags if (a.get("href") or "").startswith("tel:")}
+        self.assertEqual(tels, {"tel:13540104877"})
 
-    def test_footer_displays_icp_beian_link(self):
+    def test_icp_link_and_disclaimers_are_present(self):
         self.assertIn('href="https://beian.miit.gov.cn/"', self.html)
-        self.assertIn("湘ICP备", self.html)
+        self.assertIn("湘ICP备2025123022号-2", self.html)
+        self.assertEqual(len(self.parser.having_class("footer-disclaimer")), 1)
+        self.assertEqual(len(self.parser.having_class("case-note")), 1)
 
-    def test_redesign_stylesheet_is_loaded(self):
-        self.assertIn('href="redesign.css"', self.html)
-
-    def test_real_portraits_are_used(self):
+    def test_portraits_are_used(self):
         self.assertIn("assets/huang-huili-portrait.webp", self.html)
         self.assertIn("assets/huang-huili-profile.webp", self.html)
-
-    def test_navigation_includes_original_sections(self):
-        self.assertIn('href="#philosophy"', self.html)
-        self.assertIn('href="#insights"', self.html)
-        self.assertIn('href="#faq"', self.html)
 
 
 if __name__ == "__main__":

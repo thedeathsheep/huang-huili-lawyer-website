@@ -1,208 +1,104 @@
 (() => {
   'use strict';
 
-  const body = document.body;
-  const header = document.querySelector('#siteHeader');
-  const menuToggle = document.querySelector('.menu-toggle');
-  const primaryNav = document.querySelector('#primaryNav');
-  const navScrim = document.querySelector('[data-nav-close]');
-  const navLinks = Array.from(document.querySelectorAll('.nav-link'));
-  const backToTop = document.querySelector('.back-to-top');
-  const mobileCall = document.querySelector('.mobile-call');
-  const hero = document.querySelector('.hero');
-  const mobileBreakpoint = window.matchMedia('(max-width: 1050px)');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let menuPreviouslyFocused = null;
-  let scrollFrame = null;
+  // 目录（窄屏）
+  const toggle = document.querySelector('.menu-toggle');
+  const nav = document.querySelector('#primaryNav');
 
-  const focusableSelector = [
-    'a[href]',
-    'button:not([disabled])',
-    '[tabindex]:not([tabindex="-1"])'
-  ].join(',');
-
-  function setMenuState(isOpen, restoreFocus = true) {
-    if (!menuToggle || !primaryNav) return;
-
-    body.classList.toggle('nav-open', isOpen);
-    menuToggle.setAttribute('aria-expanded', String(isOpen));
-    menuToggle.setAttribute('aria-label', isOpen ? '关闭主导航' : '打开主导航');
-
-    if (isOpen) {
-      menuPreviouslyFocused = document.activeElement;
-      const firstFocusable = primaryNav.querySelector(focusableSelector);
-      window.setTimeout(() => firstFocusable?.focus(), 80);
-    } else if (restoreFocus && menuPreviouslyFocused instanceof HTMLElement) {
-      menuPreviouslyFocused.focus();
-      menuPreviouslyFocused = null;
-    }
+  function setMenu(open) {
+    nav.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '收起' : '目录';
   }
 
-  menuToggle?.addEventListener('click', () => {
-    const isOpen = menuToggle.getAttribute('aria-expanded') === 'true';
-    setMenuState(!isOpen);
+  toggle.addEventListener('click', () => {
+    setMenu(toggle.getAttribute('aria-expanded') !== 'true');
   });
 
-  navScrim?.addEventListener('click', () => setMenuState(false));
-
-  primaryNav?.addEventListener('click', (event) => {
-    const link = event.target.closest('a[href^="#"]');
-    if (link && mobileBreakpoint.matches) setMenuState(false, false);
+  nav.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setMenu(false);
   });
 
   document.addEventListener('keydown', (event) => {
-    if (!body.classList.contains('nav-open')) return;
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setMenuState(false);
-      return;
-    }
-
-    if (event.key !== 'Tab' || !primaryNav) return;
-
-    const focusable = [
-      menuToggle,
-      ...Array.from(primaryNav.querySelectorAll(focusableSelector))
-    ].filter((element) => element instanceof HTMLElement && !element.hasAttribute('hidden'));
-
-    if (!focusable.length) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    setMenu(false);
+    toggle.focus();
   });
 
-  mobileBreakpoint.addEventListener?.('change', (event) => {
-    if (!event.matches && body.classList.contains('nav-open')) {
-      setMenuState(false, false);
-    }
-  });
+  // 证据目录：选一件要证明的事，划出对应的材料
+  const evidence = document.querySelector('[data-evidence]');
+  const factButtons = Array.from(evidence.querySelectorAll('[data-fact]'));
+  const rows = Array.from(evidence.querySelectorAll('[data-proves]'));
+  const count = evidence.querySelector('[data-evidence-count]');
 
-  function updateScrollUI() {
-    const scrollY = window.scrollY;
-    header?.classList.toggle('is-scrolled', scrollY > 16);
-    backToTop?.classList.toggle('is-visible', scrollY > 650);
-    const heroExitPoint = hero ? Math.max(360, hero.offsetHeight - 180) : 520;
-    mobileCall?.classList.toggle('is-visible', scrollY > heroExitPoint);
-
-    const marker = scrollY + window.innerHeight * 0.38;
-    let currentId = 'home';
-
-    navLinks.forEach((link) => {
-      const targetId = link.getAttribute('href')?.slice(1);
-      const target = targetId ? document.getElementById(targetId) : null;
-      if (target && target.offsetTop <= marker) currentId = targetId;
+  function showFact(fact) {
+    let matched = 0;
+    rows.forEach((row) => {
+      const lit = row.dataset.proves.split(' ').includes(fact);
+      if (lit) matched += 1;
+      row.classList.toggle('is-lit', lit);
+      row.classList.toggle('is-dim', !lit);
     });
+    factButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.fact === fact));
+    });
+    count.textContent = `${rows.length} 份材料里，有 ${matched} 份能说明这一点。`;
+  }
 
-    navLinks.forEach((link) => {
-      const isActive = link.getAttribute('href') === `#${currentId}`;
-      link.classList.toggle('is-active', isActive);
-      if (isActive) {
-        link.setAttribute('aria-current', 'page');
-      } else {
-        link.removeAttribute('aria-current');
+  factButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      showFact(button.dataset.fact);
+      // 窄屏时表格在选项下方，确保划线的过程看得见
+      const table = evidence.querySelector('table').getBoundingClientRect();
+      if (table.bottom > window.innerHeight && table.top > button.getBoundingClientRect().bottom) {
+        button.parentElement.scrollIntoView();
       }
     });
-
-    scrollFrame = null;
-  }
-
-  function requestScrollUpdate() {
-    if (scrollFrame !== null) return;
-    scrollFrame = window.requestAnimationFrame(updateScrollUI);
-  }
-
-  window.addEventListener('scroll', requestScrollUpdate, { passive: true });
-  window.addEventListener('resize', requestScrollUpdate, { passive: true });
-  updateScrollUI();
-
-  backToTop?.addEventListener('click', () => {
-    window.scrollTo({
-      top: 0,
-      behavior: reducedMotion.matches ? 'auto' : 'smooth'
-    });
   });
 
-  const revealElements = Array.from(document.querySelectorAll('.reveal'));
-
-  revealElements.forEach((element) => {
-    const delay = Number(element.dataset.delay || 0);
-    if (delay > 0) element.style.setProperty('--reveal-delay', `${delay}ms`);
-  });
-
-  if (reducedMotion.matches || !('IntersectionObserver' in window)) {
-    revealElements.forEach((element) => element.classList.add('is-visible'));
+  if ('IntersectionObserver' in window) {
+    const firstLook = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      firstLook.disconnect();
+      if (!count.textContent) showFact('relation');
+    }, { threshold: 0.35 });
+    firstLook.observe(evidence.querySelector('table'));
   } else {
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
-      });
-    }, {
-      threshold: 0.08,
-      rootMargin: '0px 0px -7% 0px'
-    });
-
-    revealElements.forEach((element) => revealObserver.observe(element));
+    showFact('relation');
   }
 
-  const caseToggles = Array.from(document.querySelectorAll('.case-toggle'));
+  // 当前章节与手机底部电话栏
+  const links = Array.from(nav.querySelectorAll('a[href^="#"]'));
+  const sections = links.map((link) => document.querySelector(link.getAttribute('href')));
+  const hero = document.querySelector('.hero');
+  const contact = document.querySelector('#contact');
+  const mobileCall = document.querySelector('.mobile-call');
+  let frame = null;
 
-  caseToggles.forEach((button) => {
-    const detailId = button.getAttribute('aria-controls');
-    const detail = detailId ? document.getElementById(detailId) : null;
-    if (!detail) return;
-
-    detail.hidden = true;
-
-    button.addEventListener('click', () => {
-      const isExpanded = button.getAttribute('aria-expanded') === 'true';
-      const card = button.closest('.case-card');
-      const label = button.querySelector('span');
-
-      button.setAttribute('aria-expanded', String(!isExpanded));
-      detail.hidden = isExpanded;
-      card?.classList.toggle('is-open', !isExpanded);
-      if (label) label.textContent = isExpanded ? '查看处理思路' : '收起处理思路';
+  function update() {
+    frame = null;
+    const line = window.innerHeight * 0.4;
+    let current = -1;
+    sections.forEach((section, index) => {
+      if (section.getBoundingClientRect().top <= line) current = index;
     });
-  });
-
-  const faqItems = Array.from(document.querySelectorAll('.faq-item'));
-  faqItems.forEach((item) => {
-    item.addEventListener('toggle', () => {
-      if (!item.open) return;
-      faqItems.forEach((otherItem) => {
-        if (otherItem !== item) otherItem.open = false;
-      });
+    links.forEach((link, index) => {
+      if (index === current) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
     });
-  });
 
-  document.querySelectorAll('a[href^="#"]').forEach((link) => {
-    link.addEventListener('click', (event) => {
-      const targetId = link.getAttribute('href');
-      if (!targetId || targetId === '#') return;
+    const pastHero = hero.getBoundingClientRect().bottom < 80;
+    const atContact = contact.getBoundingClientRect().top < window.innerHeight * 0.7;
+    mobileCall.classList.toggle('is-visible', pastHero && !atContact);
+  }
 
-      const target = document.querySelector(targetId);
-      if (!target) return;
+  function requestUpdate() {
+    if (frame === null) frame = window.requestAnimationFrame(update);
+  }
 
-      event.preventDefault();
-      target.scrollIntoView({
-        behavior: reducedMotion.matches ? 'auto' : 'smooth',
-        block: 'start'
-      });
-
-      if (history.replaceState) history.replaceState(null, '', targetId);
-    });
-  });
+  window.addEventListener('scroll', requestUpdate, { passive: true });
+  window.addEventListener('resize', requestUpdate, { passive: true });
+  update();
 
   document.querySelectorAll('[data-current-year]').forEach((element) => {
     element.textContent = String(new Date().getFullYear());

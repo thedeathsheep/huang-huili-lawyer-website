@@ -1,175 +1,104 @@
 # 黄绘莉律师个人网站
 
-一个无需构建工具即可运行的响应式静态网站。页面、样式、交互和图片全部保存在项目内，不依赖在线字体、第三方图片热链或统计脚本。
+纯静态网站，没有构建步骤，也不加载任何第三方资源。首屏介绍律师本人，随后用一个货款案件的证据目录说明她怎么办案，再依次是其他案例、业务、工作方法、材料准备、常见问题和联系方式。
 
-网站采用“律师个人档案 + 案件处理记录”的结构。页面以人物和专业方向开场，三类业务并列呈现，五个脱敏案例完整说明委托背景、争议焦点、证据组织、程序策略和处理结果。
-
-## 文件结构
+## 文件
 
 ```text
-huang-huili-lawyer-website/
-├─ index.html                   页面内容、SEO、结构化数据与语义标记
-├─ styles.css                  基础视觉系统、布局与打印样式
-├─ redesign.css                品牌视觉、区块设计与响应式覆盖
-├─ script.js                   导航、滚动状态与渐进增强
-├─ tests/test_site_structure.py 页面结构与合规检查
-├─ robots.txt                  搜索引擎抓取规则
-├─ README.md                   使用与维护说明
-└─ assets/
-   ├─ huang-huili-portrait.webp 首页站姿职业写真
-   ├─ huang-huili-profile.webp  关于律师坐姿职业写真
-   ├─ practice-contract.jpg     合同债权业务配图
-   ├─ practice-business.jpg     企业经营业务配图
-   ├─ practice-family.jpg       婚姻家事业务配图
-   ├─ favicon.svg               浏览器图标
-   ├─ og-cover.svg              社交分享封面设计源文件
-   └─ og-cover.png              社交分享封面位图，1200×630
+├─ index.html                     页面内容、SEO 和结构化数据
+├─ styles.css                     全部样式，断点 1020px 和 720px
+├─ script.js                      窄屏目录、证据目录、章节高亮、手机电话栏
+├─ robots.txt / sitemap.xml       搜索引擎收录
+├─ CNAME                          GitHub Pages 域名
+├─ assets/
+│  ├─ huang-huili-portrait.webp   首屏照片，1600×2000
+│  ├─ huang-huili-profile.webp    关于区照片，1200×1500
+│  ├─ og-cover.png                分享封面，1200×630
+│  ├─ favicon.svg                 浏览器图标
+│  └─ fonts/                      标题字体子集与 OFL 许可
+├─ tools/
+│  ├─ subset_font.py              按页面用字裁剪标题字体
+│  └─ og-cover.html               分享封面源文件
+└─ tests/test_site_structure.py   结构与合规检查
 ```
 
 ## 本地预览
 
-在项目目录启动静态服务器：
-
 ```powershell
-python -m http.server 8081
+py -3 -m http.server 8081
 ```
 
 访问 `http://localhost:8081/`。
 
-## 页面结构
+## 修改文字后要重新裁剪字体
 
-页面按客户浏览顺序分为六部分：
+标题字体是朱雀仿宋，只打包了页面用到的字。标题里出现新字时需要重新生成，否则新字会显示成系统字体。
 
-1. 首页：人物、姓名、律所、专业定位和电话入口
-2. 业务领域：合同债权与执行、企业经营与劳动争议、婚姻家事财产争议
-3. 关于律师：专业方向、工作方法和必要执业信息
-4. 服务方式：电话沟通、查阅材料、签订委托、判决之后
-5. 代表案例：五个完整的脱敏案件处理记录
-6. 联系咨询：电话、律所、地址和咨询前材料提示
+```powershell
+pip install fonttools brotli
+python tools/subset_font.py <ZhuqueFangsong-Regular.ttf 的路径>
+```
 
-三类业务在视觉和内容上保持同一层级，不设置主次。案例区只使用已经确认的五个案例，不增加无法由资料支持的法院、案号、客户身份、精确日期、荣誉或职业年限。
+字体原件从 [TrionesType/zhuque](https://github.com/TrionesType/zhuque/releases) 下载，采用 OFL 1.1 许可。
 
-## 文案风格
+## 视觉规则
 
-文案保持克制的执业语气：用词准确，句子不长，直接说明办什么、怎么推进。两类写法都要避免——一是「按争议类型划分执业范围」「须结合现有材料判断」这类解释网站自身逻辑的元信息；二是「都可以接」「谈不拢」这类过于随意的口语，会让页面失去专业分量。
+| 用途 | 颜色 |
+|---|---|
+| 页面底色 | `#F2F4F5` |
+| 纸面 | `#FFFFFF` |
+| 正文与深色区 | `#16243A` |
+| 次要文字 | `#4A586B` |
+| 分隔线 | `#C9D0D8` |
+| 荧光笔 | `#FFE45C` |
 
-业务区用「常见情形」和「办理事项」两层对照，前者用当事人能对上的说法，后者用法律事务名称。案例每个字段写成完整段落，桌面端单栏展开，不压缩成短句卡片。
+- 标题用仿宋，正文用系统无衬线字体。
+- 荧光黄是唯一的强调色，只用来划重点、标示当前状态和电话入口。
+- 照片只用律师本人的，不加图库配图。
 
-新手律师不宜虚构执业年限或头衔。简介以执业机构、领域、服务阶段为锚，案例细节承担专业分量。律所名称链至 [观今律所官网](https://www.sichuanguanjin.cn/)。页脚免责声明一行说完。
+## 案例维护
 
-## 案例维护规则
-
-每个案例必须保留以下五个字段：
-
-- 委托背景
-- 争议焦点
-- 证据组织
-- 程序策略
-- 处理结果
-
-修改案例时应继续隐去当事人身份和其他识别信息。过往结果仅用于说明个案中的工作内容，不能写成对同类案件的结果承诺。
-
-## 视觉系统
-
-主要颜色：
-
-- 深松石绿 `#17322D`
-- 墨绿黑 `#10241F`
-- 暖象牙白 `#F4F1E9`
-- 明亮表面 `#FBFAF6`
-- 香槟金 `#B69357`
-- 柔和金 `#D6BF91`
-
-标题使用系统中文衬线字体，正文使用系统中文无衬线字体。首屏以深松石绿、人物摄影和大字号建立识别度；内容区以暖象牙白、细线、克制卡片和编辑式网格组织信息。
-
-## 图片资产
-
-| 用途 | 文件 | 尺寸 | 页面语义 |
-|---|---|---:|---|
-| 首页主视觉 | `assets/huang-huili-portrait.webp` | 1600×2000 | 黄绘莉律师站姿职业写真 |
-| 关于律师 | `assets/huang-huili-profile.webp` | 1200×1500 | 黄绘莉律师坐姿办公职业写真 |
-| 合同债权 | `assets/practice-contract.jpg` | 1600×1067 | 装饰图片，空替代文本 |
-| 企业经营 | `assets/practice-business.jpg` | 1600×1068 | 装饰图片，空替代文本 |
-| 婚姻家事 | `assets/practice-family.jpg` | 1600×1067 | 装饰图片，空替代文本 |
-| 分享封面 | `assets/og-cover.png` | 1200×630 | 微信、社交平台与搜索预览封面 |
-
-替换人物图片时，应同步核对身份一致性、文件尺寸、替代文本、发布授权和各视口裁切。业务配图不传递必要信息，继续使用空替代文本，避免屏幕阅读器重复描述装饰内容。
-
-## 分享封面
-
-`og:image` 指向 `assets/og-cover.png` 的绝对地址。微信、QQ 和多数社交平台不解析 SVG，因此页面引用位图，`assets/og-cover.svg` 作为设计源文件保留。
-
-修改文字或配色后，从 SVG 重新导出同名 PNG，尺寸保持 1200×630：标题使用宋体族衬线字体，副标题同族常规字重，眉标使用无衬线字体。导出后确认 `og:image:width`、`og:image:height` 与实际文件一致。
-
-## 交互与渐进增强
-
-`script.js` 提供：
-
-- 移动导航、Escape 关闭、Tab 焦点约束与焦点恢复
-- 滚动导航高亮
-- 离开首页后显示的手机电话入口
-- 返回顶部控件
-- 轻微进入动效和 reduced motion 降级
-- 锚点滚动与当前年份
-
-主要内容不依赖 JavaScript。禁用 JavaScript 后，业务、律师介绍、服务流程、五个案例和联系方式仍可阅读。
+- 首个案例写在证据目录里。表格行的 `data-proves` 写明该材料能证明哪些事，取值与按钮的 `data-fact` 对应。
+- 其余案例使用 `details.case`，包含案情、难在哪里、怎么处理、结果。
+- 隐去当事人身份和其他可识别信息，不写资料无法支持的法院、案号、日期或金额。
+- 结果只描述个案，不得写成对同类案件的承诺。
 
 ## 公开信息边界
 
-公开页面只保留姓名、专职律师身份、四川观今律师事务所、办公地址、联系电话和业务方向。个人执业编号类字段不进入可见页面、元数据、结构化数据或维护模板。
+页面只公开姓名、专职律师身份、律所、办公地址、电话和业务方向。执业证号不进入页面、元数据或结构化数据。
 
-发布前应由律师本人或律所复核：
+发布前由律师本人或律所确认：
 
-1. 姓名、律所、地址和电话是否准确
-2. 五个案例是否真实、脱敏充分并具备发布条件
-3. 文案是否符合届时适用的律师业务推广规范
-4. 人物与业务图片是否具有公开使用权
-5. 页面是否仍未加入未经确认的奖项、头衔、年限或结果承诺
+1. 姓名、律所、地址和电话准确。
+2. 案例真实、脱敏充分，可以公开。
+3. 证据目录中“能说明什么”的表述准确。
+4. 文案符合律师业务推广规范和网站备案用途。
+5. 照片可以公开使用。
 
-## 测试与验收
+## 分享封面
 
-运行结构测试：
+`og:image` 使用 PNG，因为微信等平台不解析 SVG。修改 `tools/og-cover.html` 后，以 1200×630 视口截图，覆盖 `assets/og-cover.png`。
+
+## 测试
 
 ```powershell
-python -m unittest discover -s tests -v
+py -3 -m unittest discover -s tests -v
 ```
 
-发布前至少检查：
-
-- 1440×1000 桌面视口
-- 768×1024 平板视口
-- 360×800 手机视口
-- 320×568 小屏手机视口
-- 键盘导航和可见焦点
-- reduced motion
-- 禁用 JavaScript 后的内容可读性
-- 横向溢出、控制台错误和图片加载
-- 自动无障碍扫描
+发布前另需在 1440、820、390、320 宽度下检查横向溢出和控制台错误，并确认键盘操作、减少动态效果、禁用 JavaScript 时页面可用。
 
 ## 部署
 
-项目部署在 EdgeOne Pages，正式域名为：
+网站托管在腾讯云 EdgeOne Makers，域名 DNS 在阿里云。正式域名是 `https://黄绘莉律师.com/`，代码中写作 `xn--etto7a200ej6d294b.com`。更换域名时，同步修改 `index.html` 的 canonical、Open Graph、结构化数据，以及 `sitemap.xml`、`robots.txt` 和 `CNAME`。
 
-- `https://黄绘莉律师.com/`
-- `https://www.黄绘莉律师.com/`
-
-中文域名在配置文件和绝对地址中使用 punycode 形式 `xn--etto7a200ej6d294b.com`。`index.html` 的 `canonical`、`og:url` 和 `og:image` 均指向该根域名，更换域名时需同步修改这三处。
-
-生产目录只包含 `index.html`、`styles.css`、`redesign.css`、`script.js`、`robots.txt`、`sitemap.xml`、`CNAME` 和 `assets/`。测试、设计资料、部署脚本和源文档不进入公开目录。
+公开目录只需要 `index.html`、`styles.css`、`script.js`、`robots.txt`、`sitemap.xml`、`CNAME` 和 `assets/`。
 
 ## 搜索引擎收录
 
-站点已提供：
+在以下平台验证站点并提交 `https://xn--etto7a200ej6d294b.com/sitemap.xml`：
 
-- `robots.txt`：允许抓取，并声明 sitemap
-- `sitemap.xml`：提交给站长平台使用
-- 页面 `canonical`、Open Graph、`WebSite` / `Person` / `LegalService` 结构化数据
-
-提交入口（需人工登录完成验证）：
-
-1. [百度搜索资源平台](https://ziyuan.baidu.com/)：添加站点 → 验证归属 → 提交 sitemap `https://xn--etto7a200ej6d294b.com/sitemap.xml`
-2. [必应网站管理员工具](https://www.bing.com/webmasters)：添加站点并提交同一 sitemap
-3. [Google Search Console](https://search.google.com/search-console)：添加资源并提交 sitemap
-4. [360 站长平台](https://zhanzhang.so.com/)、[搜狗站长平台](https://zhanzhang.sogou.com/)：按平台流程添加站点
-
-豆包、混元等大模型检索通常依赖开放网页抓取与主流搜索索引，没有单独的“提交入口”。先完成百度与必应收录，并保持站点可公开访问、内容为完整 HTML，是提高被检索概率的主要路径。
+- [百度搜索资源平台](https://ziyuan.baidu.com/)
+- [必应网站管理员工具](https://www.bing.com/webmasters)
+- [Google Search Console](https://search.google.com/search-console)
+- [360 站长平台](https://zhanzhang.so.com/)
+- [搜狗站长平台](https://zhanzhang.sogou.com/)
